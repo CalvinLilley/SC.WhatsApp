@@ -7,15 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.3" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.2" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Common" Version="10.0.3" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Infrastructure\Persistence\" />
-    <Folder Include="Providers\Meta\Models\" />
-    <Folder Include="Providers\Meta\Services\" />
+    <ProjectReference Include="..\SC.WhatsApp.Contracts\SC.WhatsApp.Contracts.csproj" />
+    <ProjectReference Include="..\SC.WhatsApp.Data\SC.WhatsApp.Data.csproj" />
   </ItemGroup>
 
 </Project>

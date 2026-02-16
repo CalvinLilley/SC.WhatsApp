@@ -1,71 +1,66 @@
-﻿using System.Collections.Concurrent;
-using Microsoft.AspNetCore.SignalR;
+using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.AspNetCore.SignalR;
+using SC.WhatsApp.Contracts;
 
-namespace SC.WhatsApp.API
+namespace SC.WhatsApp.API;
+
+public interface IConnectorClient
 {
-    public interface IConnectorClient
+    Task<T> CallAsync<T>(string siteId, string operation, object payload, TimeSpan timeout, CancellationToken ct = default);
+    Task HandleResponseAsync(ConnectorResponse response);
+}
+
+public sealed class ConnectorClient : IConnectorClient
+{
+    private readonly IHubContext<ConnectorHub> _hub;
+    private readonly IConnectorRegistry _registry;
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<ConnectorResponse>> _pending = new();
+
+    public ConnectorClient(IHubContext<ConnectorHub> hub, IConnectorRegistry registry)
     {
-        Task<T> CallAsync<T>(string siteId, string operation, object payload, TimeSpan timeout, CancellationToken ct = default);
-        Task HandleResponseAsync(ConnectorResponse response);
+        _hub = hub;
+        _registry = registry;
     }
 
-    public sealed class ConnectorClient : IConnectorClient
+    public async Task<T> CallAsync<T>(string siteId, string operation, object payload, TimeSpan timeout, CancellationToken ct = default)
     {
-        private readonly IHubContext<ConnectorHub> _hub;
-        private readonly IConnectorRegistry _registry;
-        private readonly ConcurrentDictionary<string, TaskCompletionSource<ConnectorResponse>> _pending = new();
+        if (!_registry.TryGetConnection(siteId, out var connId))
+            throw new Exception($"No connector online for SiteId '{siteId}'.");
 
-        public ConnectorClient(IHubContext<ConnectorHub> hub, IConnectorRegistry registry)
+        var requestId = Guid.NewGuid().ToString("N");
+        var tcs = new TaskCompletionSource<ConnectorResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[requestId] = tcs;
+
+        try
         {
-            _hub = hub;
-            _registry = registry;
-        }
+            var req = new ConnectorRequest(requestId, operation, siteId, payload);
+            await _hub.Clients.Client(connId).SendAsync("Execute", req, ct);
 
-        public async Task<T> CallAsync<T>(string siteId, string operation, object payload, TimeSpan timeout, CancellationToken ct = default)
-        {
-            if (!_registry.TryGetConnection(siteId, out var connId))
-                throw new Exception($"No connector online for SiteId '{siteId}'.");
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(timeout);
 
-            var requestId = Guid.NewGuid().ToString("N");
-            var tcs = new TaskCompletionSource<ConnectorResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _pending[requestId] = tcs;
-
-            try
+            await using (cts.Token.Register(() => tcs.TrySetCanceled()))
             {
-                var req = new ConnectorRequest(requestId, operation, siteId, payload);
+                var resp = await tcs.Task;
+                if (!resp.Ok)
+                    throw new Exception(resp.Error ?? "Connector call failed.");
 
-                // call connector method "Execute" on that specific connection
-                await _hub.Clients.Client(connId).SendAsync("Execute", req, ct);
-
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(timeout);
-
-                await using (cts.Token.Register(() => tcs.TrySetCanceled()))
-                {
-                    var resp = await tcs.Task;
-                    if (!resp.Ok)
-                        throw new Exception(resp.Error ?? "Connector call failed.");
-
-                    // Convert resp.Result (object) to T
-                    var json = JsonSerializer.Serialize(resp.Result);
-                    return JsonSerializer.Deserialize<T>(json)!;
-                }
-            }
-            finally
-            {
-                _pending.TryRemove(requestId, out _);
+                var json = JsonSerializer.Serialize(resp.Result);
+                return JsonSerializer.Deserialize<T>(json)!;
             }
         }
-
-        public Task HandleResponseAsync(ConnectorResponse response)
+        finally
         {
-            if (_pending.TryGetValue(response.RequestId, out var tcs))
-            {
-                tcs.TrySetResult(response);
-            }
-            return Task.CompletedTask;
+            _pending.TryRemove(requestId, out _);
         }
     }
 
+    public Task HandleResponseAsync(ConnectorResponse response)
+    {
+        if (_pending.TryGetValue(response.RequestId, out var tcs))
+            tcs.TrySetResult(response);
+
+        return Task.CompletedTask;
+    }
 }
