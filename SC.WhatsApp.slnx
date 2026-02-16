@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SC.WhatsApp.API/SC.WhatsApp.API.csproj" />
+  <Project Path="SC.WhatsApp.Connector/SC.WhatsApp.Connector.csproj" Id="c47c1ae2-ecac-4cdc-a472-530388c4f161" />
+</Solution>

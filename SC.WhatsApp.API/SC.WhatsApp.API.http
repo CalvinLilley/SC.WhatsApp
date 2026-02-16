@@ -1,0 +1,6 @@
+@SC.WhatsApp.API_HostAddress = http://localhost:5193
+
+GET {{SC.WhatsApp.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
