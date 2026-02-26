@@ -28,6 +28,7 @@ public sealed class ConnectorHub : Hub
         if (claimSiteId != hello.SiteId)
             throw new HubException("SiteId mismatch.");
 
+        Console.WriteLine($"Site {hello.SiteId} Connected");
         _registry.Register(hello.SiteId, Context.ConnectionId, hello);
         return Task.CompletedTask;
     }

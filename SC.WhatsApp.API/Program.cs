@@ -63,7 +63,11 @@ builder.Services.AddScoped<ISessionAccountRepository, SessionAccountRepository>(
 builder.Services.AddScoped<IMessageLogRepository, MessageLogRepository>();
 builder.Services.AddScoped<IAuthAuditRepository, AuthAuditRepository>();
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o =>
+    {
+        o.PayloadSerializerOptions.PropertyNameCaseInsensitive = true;
+    });
 builder.Services.AddSingleton<IConnectorRegistry, InMemoryConnectorRegistry>();
 builder.Services.AddSingleton<IConnectorClient, ConnectorClient>();
 

@@ -56,6 +56,7 @@ public sealed class BotOrchestrator : IBotOrchestrator
         }, ct);
 
         var line = await _lineRepository.GetAsync(msg.To, ct);
+
         if (line is null || !line.IsActive)
             return await BuildRepliesAsync(msg, "This line is not configured.", ct);
 
@@ -131,7 +132,7 @@ public sealed class BotOrchestrator : IBotOrchestrator
 
         if (!verify.Ok)
         {
-            var lockUntil = session.FailedAuthAttempts + 1 >= 3 ? now.AddMinutes(10) : null;
+            DateTime? lockUntil =  (session.FailedAuthAttempts + 1 >= 3) ? now.AddMinutes(10) : (DateTime?)null;
             await _sessionRepository.IncrementFailureAsync(session.SessionId, lockUntil, ct);
             await _authAuditRepository.InsertAsync(new AuthAudit { PhoneNumberId = msg.To, FromNumber = msg.From, EventType = "AUTH_SECURITY_FAIL", Detail = null }, ct);
             return await BuildRepliesAsync(msg, lockUntil.HasValue ? "Too many attempts. Locked for 10 minutes." : "Invalid answer. Try again.", ct);

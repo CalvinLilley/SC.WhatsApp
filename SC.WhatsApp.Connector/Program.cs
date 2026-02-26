@@ -18,11 +18,11 @@ internal class Program
     static async Task Main(string[] args)
     {
         var config = new ConfigurationBuilder()
-            .SetBasePath(Directory.GetCurrentDirectory())
-            .AddJsonFile("appsettings.json", optional: true)
-            .AddJsonFile("appsettings.Development.json", optional: true)
-            .AddEnvironmentVariables()
-            .Build();
+     .SetBasePath(AppContext.BaseDirectory)
+     .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
+     .AddJsonFile("appsettings.Development.json", optional: true, reloadOnChange: true)
+     .AddEnvironmentVariables()
+     .Build();
 
         var siteId = config["Connector:SiteId"] ?? Environment.GetEnvironmentVariable("SITE_ID") ?? "SITE-DEV";
         var cloudBaseUrl = config["Connector:CloudUrl"] ?? Environment.GetEnvironmentVariable("CLOUD_URL")

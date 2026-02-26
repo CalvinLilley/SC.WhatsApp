@@ -13,6 +13,12 @@ public interface IConnectorClient
 
 public sealed class ConnectorClient : IConnectorClient
 {
+
+    private static readonly JsonSerializerOptions _json = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     private readonly IHubContext<ConnectorHub> _hub;
     private readonly IConnectorRegistry _registry;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<ConnectorResponse>> _pending = new();
@@ -46,8 +52,8 @@ public sealed class ConnectorClient : IConnectorClient
                 if (!resp.Ok)
                     throw new Exception(resp.Error ?? "Connector call failed.");
 
-                var json = JsonSerializer.Serialize(resp.Result);
-                return JsonSerializer.Deserialize<T>(json)!;
+                var json = JsonSerializer.Serialize(resp.Result, _json);
+                return JsonSerializer.Deserialize<T>(json, _json)!;
             }
         }
         finally
